@@ -20,7 +20,7 @@
 
 #include "armor_detector/armor.hpp"
 #include "armor_detector/detector_node.hpp"
-#include "armor_detector/traditional_detector.hpp"
+#include "armor_detector/traditional/detector.hpp"
 #include "rm_tools/math.hpp"
 
 namespace rm_auto_aim

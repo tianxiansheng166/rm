@@ -29,31 +29,24 @@ namespace rm_auto_aim
 Lightbar convertLight(const traditional::Light & traditional_light)
 {
   Lightbar lightbar;
-  
-  
+
   lightbar.color = static_cast<Color>(traditional_light.color);
-  
   
   lightbar.center = traditional_light.center;
   lightbar.top = traditional_light.top;
   lightbar.bottom = traditional_light.bottom;
   lightbar.top2bottom = lightbar.bottom - lightbar.top;
   
-  
   lightbar.angle = traditional_light.tilt_angle * CV_PI / 180.0;
   lightbar.angle_error = std::abs(lightbar.angle);
-  
   
   lightbar.length = traditional_light.length;
   lightbar.width = traditional_light.width;
   lightbar.ratio = lightbar.length / lightbar.width;
-  
-  
-  
+
   cv::RotatedRect rotated_rect(traditional_light.center, cv::Size2f(traditional_light.width, traditional_light.length), traditional_light.tilt_angle);
   lightbar.rotated_rect = rotated_rect;
-  
-  
+
   std::vector<cv::Point> contour;
   cv::Point2f vertices[4];
   rotated_rect.points(vertices);
@@ -81,7 +74,6 @@ Armor convertArmor(const traditional::Armor & traditional_armor)
     armor.type = big;
   }
   
-  
   armor.confidence = traditional_armor.confidence;
   
   
@@ -104,15 +96,9 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
   frame_id = 0;
   frame_id_ = "camera_optical_frame";
   
-  
-  
-  
-  
   detect_mode = this->declare_parameter("detect_mode", 0);
   RCLCPP_INFO(this->get_logger(), "Starting DetectorNode!");
 
-  
-  
   cam_info_sub_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
     "/camera_info", rclcpp::SensorDataQoS(),
     [this](sensor_msgs::msg::CameraInfo::ConstSharedPtr camera_info) {
@@ -130,12 +116,10 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
       cam_info_sub_.reset();
     });
     
-  
   img_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
     "/image_raw", rclcpp::SensorDataQoS(),
     std::bind(&ArmorDetectorNode::imageCallback, this, std::placeholders::_1));
     
-  
   if (detect_mode != 2) {
     initDetector();
   }
@@ -151,8 +135,6 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
     process_thread_ = std::thread(&ArmorDetectorNode::yolo_pool_loop, this);
   }
   
-
-  
   armors_pub_ = this->create_publisher<auto_aim_interfaces::msg::Armors>(
     "/detector/armors", rclcpp::SensorDataQoS());
 
@@ -166,7 +148,6 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
     "/task_mode", 10, std::bind(&ArmorDetectorNode::taskCallback, this, std::placeholders::_1));
     
   
-  
   armor_marker_.ns = "armors";
   armor_marker_.action = visualization_msgs::msg::Marker::ADD;
   armor_marker_.type = visualization_msgs::msg::Marker::CUBE;
@@ -177,7 +158,6 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
   armor_marker_.color.b = 1.0;    
   armor_marker_.lifetime = rclcpp::Duration::from_seconds(0.1);
 
-  
   text_marker_.ns = "classification";
   text_marker_.action = visualization_msgs::msg::Marker::ADD;
   text_marker_.type = visualization_msgs::msg::Marker::TEXT_VIEW_FACING;
@@ -187,7 +167,6 @@ ArmorDetectorNode::ArmorDetectorNode(const rclcpp::NodeOptions & options)
   text_marker_.color.g = 1.0;    
   text_marker_.color.b = 1.0;    
   text_marker_.lifetime = rclcpp::Duration::from_seconds(0.1);
-
   
   marker_pub_ =
     this->create_publisher<visualization_msgs::msg::MarkerArray>("/detector/marker", 10);
@@ -234,8 +213,7 @@ void ArmorDetectorNode::taskCallback(const std_msgs::msg::String::SharedPtr task
 
 void ArmorDetectorNode::async_yolo_loop()
 {
-  
-  
+
   while (detect_thread_running_ && rclcpp::ok() && yolo_ != nullptr && is_aim_task_) {
     
     auto result = yolo_->debug_pop();
@@ -247,8 +225,7 @@ void ArmorDetectorNode::async_yolo_loop()
         detector_->traditional_correct(armor, debug_img);
       }
     }
-    
-    
+  
     std_msgs::msg::Header header;
     header.stamp = rclcpp::Time(time);
     header.frame_id = frame_id_;
@@ -286,7 +263,6 @@ void ArmorDetectorNode::async_yolo_loop()
           [this](const Armor & armor) { return static_cast<int>(armor.color) != detect_color; }),
         armors.end());
       
-      
       try {
         rclcpp::Time target_time = header.stamp;
         
@@ -311,7 +287,6 @@ void ArmorDetectorNode::async_yolo_loop()
       
       
       armors_msg_.armors = armor_pose_estimator_->extractArmorPoses(armors, imu_to_camera_);
-
       
       if (debug_) {
         marker_array_.markers.clear();
@@ -319,7 +294,7 @@ void ArmorDetectorNode::async_yolo_loop()
         text_marker_.id = 0;
         armor_marker_.header = text_marker_.header = armors_msg_.header;
         
-        
+      
         for (const auto & armor : armors_msg_.armors) {
           
           armor_marker_.scale.y = armor.type == std::string("small") ? 0.135 : 0.23;
@@ -348,8 +323,6 @@ void ArmorDetectorNode::async_yolo_loop()
 
 void ArmorDetectorNode::yolo_pool_loop()
 {
-  
-  
   while (rclcpp::ok() && is_aim_task_) {
     Frame process_frame;
     {
@@ -368,7 +341,6 @@ void ArmorDetectorNode::yolo_pool_loop()
       if (use_traditional) {
         for (auto & armor : armors) detector_->traditional_correct(armor, img);
       }
-      
       
       auto timestamp = rclcpp::Time(t);
       auto end = this->get_clock()->now();
@@ -401,7 +373,6 @@ void ArmorDetectorNode::yolo_pool_loop()
           auto camera2odom = tf2_buffer_->lookupTransform(
             odom_frame_, header.frame_id, target_time, rclcpp::Duration::from_seconds(0.01));
 
-          
           auto msg_q = camera2odom.transform.rotation;
           tf2::Quaternion tf_q;
           tf2::fromMsg(msg_q, tf_q);
@@ -418,7 +389,6 @@ void ArmorDetectorNode::yolo_pool_loop()
           continue;
         }
         
-        
         auto x1 = std::chrono::high_resolution_clock::now();
         
         armors_msg_.armors = armor_pose_estimator_->extractArmorPoses(armors, imu_to_camera_);
@@ -427,8 +397,7 @@ void ArmorDetectorNode::yolo_pool_loop()
         
         auto total_time = std::chrono::duration_cast<std::chrono::microseconds>(x2 - x1);
         
-
-        
+  
         if (debug_) {
           marker_array_.markers.clear();
           armor_marker_.id = 0;
@@ -465,8 +434,6 @@ void ArmorDetectorNode::yolo_pool_loop()
 
 void ArmorDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr img_msg)
 {
-  
-  
   if (is_aim_task_) {
     RCLCPP_DEBUG(this->get_logger(), "it is aim task");
     
@@ -605,15 +572,10 @@ void ArmorDetectorNode::single_yolo_process(const cv::Mat & img, int64_t t)
 void ArmorDetectorNode::yolo_pool_process(const cv::Mat & img, int64_t t)
 {
   
-  
-  
-  
   cv::Mat img_clone = img.clone();
   
   int current_frame_id = frame_id.fetch_add(1, std::memory_order_relaxed);
-  
 
-  
   thread_pool_->enqueue([this, img_clone = std::move(img_clone), current_frame_id, t] {
     int yolo_id = -1;
     
@@ -627,8 +589,7 @@ void ArmorDetectorNode::yolo_pool_process(const cv::Mat & img, int64_t t)
         }
       }
     }
-    
-    
+  
     if (yolo_id != -1) {
       
       Frame frame{current_frame_id, img_clone, t};
@@ -653,21 +614,16 @@ void ArmorDetectorNode::yolo_pool_process(const cv::Mat & img, int64_t t)
 
 void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
 {
-  
-  
+
   std::vector<Armor> armors;
-  
-  
+
   if (traditional_detector_ != nullptr) {
     auto traditional_armors = traditional_detector_->detect(img);
-    
     
     for (const auto & traditional_armor : traditional_armors) {
       armors.push_back(convertArmor(traditional_armor));
     }
   }
-  
-  
   std_msgs::msg::Header header;
   header.stamp = rclcpp::Time(t);
   header.frame_id = frame_id_;
@@ -685,7 +641,6 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
     result_img_pub_.publish(cv_bridge::CvImage(header, "rgb8", result_img).toImageMsg());
   }
 
-  
   if (armor_pose_estimator_ != nullptr) {
     armors_msg_.header = header;
     
@@ -696,14 +651,12 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
           armors.end()
     );
 
-    
     try {
       rclcpp::Time target_time = header.stamp;
       
       auto camera2odom = tf2_buffer_->lookupTransform(
         odom_frame_, header.frame_id, target_time, rclcpp::Duration::from_seconds(0.01));
 
-      
       auto msg_q = camera2odom.transform.rotation;
       tf2::Quaternion tf_q;
       tf2::fromMsg(msg_q, tf_q);
@@ -726,8 +679,6 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
     auto x2 = std::chrono::high_resolution_clock::now();
     
     auto total_time = std::chrono::duration_cast<std::chrono::microseconds>(x2 - x1);
-
-    
     if (debug_) {
       marker_array_.markers.clear();
       armor_marker_.id = 0;
@@ -741,12 +692,10 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
         armor_marker_.pose = armor.pose;
         armor_marker_.id++;
         
-        
         text_marker_.pose.position = armor.pose.position;
         text_marker_.id++;
         text_marker_.pose.position.y -= 0.1;  
         text_marker_.text = armor.number;  
-        
         
         marker_array_.markers.emplace_back(armor_marker_);
         marker_array_.markers.emplace_back(text_marker_);
@@ -755,15 +704,11 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
       publishMarkers();
     }
 
-    
     armors_pub_->publish(armors_msg_);
   }
 }
 void ArmorDetectorNode::initDetector()
 {
-  
-  
-  
   detect_color = declare_parameter("detect_color", 0);
   
   if (detect_mode == 0 || detect_mode == 1) {
@@ -779,12 +724,10 @@ void ArmorDetectorNode::initDetector()
     
     auto conf_threshold = this->declare_parameter("confidence_threshole", 0.5);
     
-    
     yolo_ = nullptr;
     yolo_ = std::make_unique<YOLOV5>(model_path, conf_threshold, device, LATENCY_MODE);
     detector_ = std::make_unique<Detector>();
-  
-  
+
   detector_->binary_thres = this->declare_parameter("binary_threshold", 70);           
   use_traditional = this->declare_parameter("use_traditional", true);               
   detector_->max_angle_error_ = this->declare_parameter("max_angle_error", 50);      
@@ -830,16 +773,10 @@ void ArmorDetectorNode::initDetector()
     
     RCLCPP_INFO(this->get_logger(), "Traditional detector initialized with number classifier");
   }
-  
-  
-  
 }
 
 void ArmorDetectorNode::init_pool()
 {
-  
-  
-  
   auto pkg_path = ament_index_cpp::get_package_share_directory("armor_detector");
   
   std::string model_name = this->declare_parameter("model_name", "yolov5.xml");
@@ -858,11 +795,9 @@ void ArmorDetectorNode::init_pool()
   yolo_used.resize(num_yolo_thread, false);
   
   thread_pool_ = std::make_unique<ThreadPool>(num_yolo_thread);
-  
-  
+
   detector_ = std::make_unique<Detector>();
-  
-  
+
   detect_color = declare_parameter("detect_color", 0);
   
   
@@ -880,10 +815,7 @@ void ArmorDetectorNode::init_pool()
 
 void ArmorDetectorNode::createDebugPublishers()
 {
-  
-  
-  
-  
+
   this->declare_parameter("armor_detector.result_img.jpeg_quality", 50);
   this->declare_parameter("armor_detector.binary_img.jpeg_quality", 50);
   
@@ -895,30 +827,21 @@ void ArmorDetectorNode::createDebugPublishers()
 
 void ArmorDetectorNode::destroyDebugPublishers()
 {
-  
-  
+
   binary_img_pub_.shutdown();
   result_img_pub_.shutdown();
 }
 
 void ArmorDetectorNode::publishMarkers()
 {
-  
-  
-  
   using Marker = visualization_msgs::msg::Marker;
-  
-  
-  
+
   armor_marker_.action = armors_msg_.armors.empty() ? Marker::DELETE : Marker::ADD;
-  
-  
+
   marker_array_.markers.emplace_back(armor_marker_);
-  
   
   marker_pub_->publish(marker_array_);
 }
-
 }  
 
 #include "rclcpp_components/register_node_macro.hpp"

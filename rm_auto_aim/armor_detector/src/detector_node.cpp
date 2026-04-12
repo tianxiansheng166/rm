@@ -20,7 +20,7 @@
 
 #include "armor_detector/armor.hpp"
 #include "armor_detector/detector_node.hpp"
-#include "armor_detector/traditional_detector.hpp"
+#include "armor_detector/traditional/detector.hpp"
 #include "rm_tools/math.hpp"
 
 namespace rm_auto_aim
@@ -683,6 +683,10 @@ void ArmorDetectorNode::traditional_process(const cv::Mat & img, int64_t t)
     cv::Mat result_img = img.clone();
     traditional_detector_->drawResults(result_img);
     result_img_pub_.publish(cv_bridge::CvImage(header, "rgb8", result_img).toImageMsg());
+    
+    // 发布二值化图像
+    auto binary_img = traditional_detector_->getBinaryImage();
+    binary_img_pub_.publish(cv_bridge::CvImage(header, "mono8", binary_img).toImageMsg());
   }
 
   

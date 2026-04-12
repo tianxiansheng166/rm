@@ -305,6 +305,11 @@ cv::Mat Detector::getAllNumbersImage()
   }
 }
 
+cv::Mat Detector::getBinaryImage() const
+{
+  return binary_img;
+}
+
 void Detector::drawResults(cv::Mat & img)
 {
   

@@ -61,6 +61,9 @@ public:
   cv::Mat getAllNumbersImage();
   
   
+  cv::Mat getBinaryImage() const;
+  
+  
   void drawResults(cv::Mat & img);
 
   
